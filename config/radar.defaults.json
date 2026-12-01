@@ -1,0 +1,9 @@
+{
+  "StudioRoot": "C:\\ti\\mmwave_studio_02_01_01_00",
+  "MatlabRuntimeRoot": "C:\\Program Files (x86)\\MATLAB\\MATLAB Runtime\\v851",
+  "PcIp": "192.168.33.30",
+  "DcaIp": "192.168.33.180",
+  "AdapterName": "",
+  "RadarComPort": 0,
+  "PythonExe": ""
+}

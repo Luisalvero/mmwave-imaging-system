@@ -1,0 +1,18 @@
+---
+# Copy to inventory.yml and fill in the two placeholders.
+all:
+  children:
+    radar_windows:
+      hosts:
+        radar_pc:
+          # The Windows PC's management address or hostname (Wi-Fi or office LAN).
+          # Not 192.168.33.180: that is the DCA1000, and 192.168.33.x is radar-only.
+          ansible_host: WINDOWS_MANAGEMENT_HOST
+      vars:
+        ansible_connection: winrm
+        ansible_port: 5986
+        ansible_winrm_scheme: https
+        ansible_winrm_transport: ntlm
+        ansible_winrm_server_cert_validation: validate
+        # Pass the password with --ask-pass or Ansible Vault. Do not write it here.
+        ansible_user: YOUR_WINDOWS_USER

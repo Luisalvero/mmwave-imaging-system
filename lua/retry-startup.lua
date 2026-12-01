@@ -1,0 +1,30 @@
+local reportPath = (RADAR_LOG_DIR or ".") .. "/retry-startup.txt"
+local report = assert(io.open(reportPath, "w"))
+local function log(message)
+    report:write(os.date("%Y-%m-%d %H:%M:%S ") .. message .. "\n")
+    report:flush()
+    WriteToLog(message .. "\n", "green")
+end
+local ok, err = pcall(function()
+    log("Using UART session established after acknowledged DCA radar reset")
+    assert(ar1.frequencyBandSelection("60G") == 0)
+    assert(ar1.SelectChipVersion("IWR6843") == 0)
+    assert(ar1.deviceVariantSelection("IWR6843") == 0)
+    log("60 GHz IWR6843 selected")
+    local root = (RADAR_STUDIO_ROOT or "C:/ti/mmwave_studio_02_01_01_00") .. "/rf_eval_firmware/"
+    assert(ar1.DownloadBSSFw(root .. "radarss/xwr68xx_radarss.bin") == 0)
+    local bssVersion=ar1.GetBSSFwVersion()
+    log("BSS version: " .. tostring(bssVersion))
+    assert(bssVersion and bssVersion ~= "" and not string.find(bssVersion,"00%.00%.00%.00"), "Radar subsystem firmware startup failed")
+    assert(ar1.DownloadMSSFw(root .. "masterss/xwr68xx_masterss.bin") == 0)
+    local version = ar1.GetMSSFwVersion()
+    log("MSS version: " .. tostring(version))
+    assert(version and version ~= "" and not string.find(version,"00%.00%.00%.00"), "Master firmware startup failed")
+    local status = ar1.PowerOn(1, 1000, 0, 0)
+    log("SPI connection status: " .. tostring(status))
+    assert(status == 0, "SPI connection failed")
+    log("STARTUP PASSED")
+end)
+if not ok then log("FAILED: " .. tostring(err)) end
+report:close()
+if not ok then error(err) end

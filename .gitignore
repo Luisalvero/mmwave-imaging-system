@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Created at run time
+logs/
+captures/
+.mcr-cache/
+config/radar.json
+data/*.json
+samples/*.analysis.png
+samples/*.analysis.json
+experimental/hand_scan/scans/
+
+# Vendor installers (not redistributable)
+installers/*
+
+!installers/README.txt

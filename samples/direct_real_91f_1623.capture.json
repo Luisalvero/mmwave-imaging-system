@@ -1,0 +1,17 @@
+{
+  "source": "real IWR6843AOP ADC via DCA1000, AOP J11 direct on DCA J3; test source disabled; 91 frames x 32 chirps @50ms, TX0, 4 RX, 256 cplx samples 10 Msps, 120 MHz/us",
+  "payload_bytes": 11927552,
+  "expected_bytes": 11927552,
+  "packets": 8192,
+  "first_sequence": 1,
+  "last_sequence": 8192,
+  "duplicates": 0,
+  "out_of_order_arrivals": 0,
+  "missing_sequences": [],
+  "byte_offset_gaps": [],
+  "complete": true,
+  "elapsed_seconds": 7.953,
+  "control_events": [],
+  "packets_after_stop": 0,
+  "packet_layout": "uint32 LE sequence, uint48 LE byte offset, ADC payload"
+}

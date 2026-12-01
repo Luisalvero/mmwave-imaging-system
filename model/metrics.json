@@ -1,0 +1,27 @@
+{
+  "note": "SIMULATED data with the lab radar parameters; optimistic vs real scans",
+  "scenes": 500,
+  "detected_objects": 494,
+  "missed_detections": 6,
+  "train": 345,
+  "test": 149,
+  "balanced_accuracy_test": 1.0,
+  "metal_recall": 1.0,
+  "nonmetal_recall": 1.0,
+  "balanced_accuracy_small_objects_lt20mm": 1.0,
+  "balanced_accuracy_with_cover": 1.0,
+  "features": [
+    "peak_gamma",
+    "mean_gamma",
+    "p90_gamma",
+    "sqrt_area_mm",
+    "bright_fraction"
+  ],
+  "snr_db": 25.0,
+  "band_GHz": [
+    60.73,
+    63.802
+  ],
+  "standoff_m": 0.25,
+  "seconds": 48.1
+}

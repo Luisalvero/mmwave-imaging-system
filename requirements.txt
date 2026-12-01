@@ -1,0 +1,6 @@
+# Tested with Python 3.10 on Windows 11. Python 3.10, 3.11 or 3.12 (64-bit) all have wheels for these pins.
+numpy==1.26.4
+scipy==1.15.3
+matplotlib==3.10.3
+# Only needed for the experimental hand scan (ArUco marker tracking)
+opencv-contrib-python==4.11.0.86

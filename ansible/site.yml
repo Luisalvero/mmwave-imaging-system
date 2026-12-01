@@ -1,0 +1,132 @@
+---
+# Sets up a Windows 11 radar PC for the mmWave imaging project over WinRM.
+# The real work is done by setup\Setup-RadarPC.ps1 so that running Setup.cmd by hand and
+# running this playbook give the same result.
+#
+#   ansible-playbook -i inventory.yml site.yml --ask-pass                 full setup + check
+#   ansible-playbook -i inventory.yml site.yml --ask-pass --tags check    readiness check only
+#
+# See ansible/README.md for the control-node and WinRM requirements.
+
+- name: Set up the mmWave imaging radar PC
+  hosts: radar_windows
+  gather_facts: true
+
+  vars:
+    radar_repo_dir: 'C:\mmwave-imaging-system'
+    # Leave empty to copy this checkout from the control node. Set a Git URL to clone instead
+    # (Git must already be installed on the Windows PC).
+    radar_repo_url: ''
+    radar_repo_version: main
+    radar_install_python: true
+    radar_python_url: 'https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe'
+    radar_python_exe: 'C:\Program Files\Python311\python.exe'
+    radar_configure_network: true
+    radar_adapter_name: ''          # set when the PC has more than one wired adapter
+    radar_require_ready: false      # true = fail the play unless every readiness check passes
+
+  tasks:
+    - name: Require Windows 11 (build 22000 or later)
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution_version'] is version('10.0.22000', '>=')
+        fail_msg: 'This project was only tested on Windows 11.'
+      tags: [always]
+
+    - name: Copy the repository from the control node
+      ansible.windows.win_copy:
+        src: '{{ playbook_dir }}/../'
+        dest: '{{ radar_repo_dir }}\'
+      when: radar_repo_url | length == 0
+      tags: [setup]
+
+    - name: Clone or update the repository with Git
+      ansible.windows.win_powershell:
+        parameters:
+          Url: '{{ radar_repo_url }}'
+          Dir: '{{ radar_repo_dir }}'
+          Ref: '{{ radar_repo_version }}'
+        script: |
+          param($Url, $Dir, $Ref)
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { throw 'Git is not installed on this PC.' }
+          if (Test-Path -LiteralPath (Join-Path $Dir '.git')) {
+              $before = git -C $Dir rev-parse HEAD
+              git -C $Dir fetch --quiet origin
+              git -C $Dir checkout --quiet $Ref
+              git -C $Dir pull --quiet --ff-only
+              $Ansible.Changed = ($before -ne (git -C $Dir rev-parse HEAD))
+          } else {
+              git clone --quiet --branch $Ref $Url $Dir
+              if ($LASTEXITCODE -ne 0) { throw "git clone failed ($LASTEXITCODE)" }
+          }
+      when: radar_repo_url | length > 0
+      tags: [setup]
+
+    - name: Install Python 3.11 (64-bit, all users, with Tcl/Tk for the live viewer)
+      ansible.windows.win_package:
+        path: '{{ radar_python_url }}'
+        arguments: /quiet InstallAllUsers=1 PrependPath=0 Include_tcltk=1 Include_test=0
+        creates_path: '{{ radar_python_exe }}'
+        state: present
+      when: radar_install_python | bool
+      tags: [setup]
+
+    - name: Run the project setup script
+      ansible.windows.win_command:
+        argv: '{{ setup_argv + ([] if radar_configure_network | bool else ["-SkipNetwork"])
+                  + (["-AdapterName", radar_adapter_name] if radar_adapter_name | length > 0 else []) }}'
+      vars:
+        setup_argv:
+          - powershell.exe
+          - -NoProfile
+          - -ExecutionPolicy
+          - Bypass
+          - -File
+          - '{{ radar_repo_dir }}\setup\Setup-RadarPC.ps1'
+          - -Unattended
+          - -PythonExe
+          - '{{ radar_python_exe }}'
+      register: radar_setup
+      changed_when: true
+      tags: [setup]
+
+    - name: Readiness check (read-only)
+      ansible.windows.win_command:
+        argv:
+          - powershell.exe
+          - -NoProfile
+          - -ExecutionPolicy
+          - Bypass
+          - -File
+          - '{{ radar_repo_dir }}\setup\Setup-RadarPC.ps1'
+          - -CheckOnly
+          - -Json
+      register: radar_check
+      changed_when: false
+      check_mode: false
+      tags: [setup, check]
+
+    - name: Show the readiness report
+      ansible.builtin.debug:
+        var: radar_check.stdout | from_json
+      tags: [setup, check]
+
+    - name: Remind about the one-time manual installs
+      ansible.builtin.debug:
+        msg: >-
+          MATLAB Runtime 8.5.1 (32-bit) and/or mmWave Studio 02.01.01.00 are missing. Their installers
+          are interactive, so install them once at the PC (put them in {{ radar_repo_dir }}\installers
+          and run Setup.cmd), then re-run this playbook.
+      when: >-
+        not (radar_check.stdout | from_json).checks.matlab_runtime_851_x86 or
+        not (radar_check.stdout | from_json).checks.mmwave_studio_0201
+      tags: [setup, check]
+
+    - name: Require every readiness check to pass
+      ansible.builtin.assert:
+        that:
+          - (radar_check.stdout | from_json).all_passed
+        fail_msg: 'Some checks failed. See the report above and docs/05-troubleshooting.md.'
+      when: radar_require_ready | bool
+      tags: [setup, check]
