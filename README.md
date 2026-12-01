@@ -27,6 +27,18 @@ The exact connections and switch positions are in [docs/01-hardware-setup.md](do
 
 ## Quick start
 
+### Option A: setup program (easiest)
+
+1. Download `MmwaveRadarSetup.exe` from the [latest release](../../releases/latest).
+2. Optional: put the mmWave Studio 02.01.01.00 installer from TI in the same folder as the exe. It needs a free TI account, so the setup cannot download it for you.
+3. Plug in the hardware and run `MmwaveRadarSetup.exe`. Windows SmartScreen will warn that the program is unsigned; click "More info", then "Run anyway". Accept the administrator prompt.
+4. Pick the install folder (default `C:\mmwave-imaging-system`). The program extracts the project, offers to download the MATLAB Runtime, runs the vendor installers, and then does everything described in option B.
+5. Double-click **Radar Demo** on the desktop.
+
+Running the exe again updates the project files and repeats any unfinished steps. Your taught objects, calibration, logs and captures are kept.
+
+### Option B: from the repository
+
 1. Clone the repository (or download the ZIP and extract it).
 2. Put the two vendor installers in the `installers` folder if this PC does not have them yet:
    - `MCR_R2015aSP1_win32_installer.exe` (MATLAB Runtime 8.5.1, 32-bit). The setup can download this one for you with `-DownloadMatlabRuntime`.

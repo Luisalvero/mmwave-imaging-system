@@ -1,6 +1,30 @@
 # 2. Software setup
 
-## Automatic setup (recommended)
+## Setup program
+
+`MmwaveRadarSetup.exe` is attached to each GitHub release. It contains the whole repository. It asks for an install folder (default `C:\mmwave-imaging-system`), extracts the files there, and runs the same `Setup-RadarPC.ps1` described below.
+
+On top of that, it:
+
+- uses vendor installers found in the same folder as the exe;
+- offers to download the MATLAB Runtime if it is missing;
+- creates the **Radar Demo** and **Radar Setup Check** shortcuts on the desktop.
+
+| Command line | Use |
+|---|---|
+| `MmwaveRadarSetup.exe --dir D:\radar` | Install somewhere else |
+| `MmwaveRadarSetup.exe --yes` | Use the defaults; no questions, no pause at the end |
+| `MmwaveRadarSetup.exe -AdapterName "Ethernet 2"` | Any other option is passed on to `Setup-RadarPC.ps1` |
+
+The exe is not code-signed, so SmartScreen warns about it ("More info", then "Run anyway"). Each release lists the file's SHA-256 so you can check the download. To build it yourself from the repository:
+
+```powershell
+.\installer\Build-Installer.ps1        # writes dist\MmwaveRadarSetup.exe
+```
+
+The build uses the C# compiler that comes with Windows, so nothing has to be installed.
+
+## Automatic setup from the repository
 
 Double-click `Setup.cmd` in the repository root, or run it from a terminal:
 
@@ -30,6 +54,7 @@ It asks for administrator rights once. You can run it again at any time; steps t
 | `-SkipPython`, `-SkipTiSoftware`, `-SkipDrivers`, `-SkipNetwork` | Skip a step |
 | `-PythonExe <path>` | Use a specific Python instead of searching |
 | `-Unattended` | No prompts and no interactive installers. Used by the Ansible playbook. |
+| `-NoShortcuts` | Do not create the desktop shortcuts |
 
 ## Vendor software
 

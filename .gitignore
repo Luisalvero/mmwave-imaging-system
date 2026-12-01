@@ -17,3 +17,6 @@ experimental/hand_scan/scans/
 installers/*
 
 !installers/README.txt
+
+# Installer build output
+dist/

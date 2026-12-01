@@ -35,6 +35,7 @@ param(
     [switch]$SkipTiSoftware,
     [switch]$SkipDrivers,
     [switch]$SkipNetwork,
+    [switch]$NoShortcuts,               # do not create the desktop shortcuts
     [switch]$Unattended,                # no prompts or interactive installers (used by Ansible)
     [switch]$CheckOnly,                 # report only, change nothing
     [switch]$Json,                      # with -CheckOnly: print the report as JSON only
@@ -82,9 +83,17 @@ $StudioExe = Join-Path $RadarConfig.StudioRoot 'mmWaveStudio\RunTime\mmWaveStudi
 $McrDir = Join-Path $RadarConfig.MatlabRuntimeRoot 'runtime\win32'
 
 # ---------------------------------------------------------------- helpers
+function Invoke-Quiet([scriptblock]$Block) {
+    # Runs a native program with its stderr discarded. Windows PowerShell 5.1 turns redirected
+    # stderr lines into errors, which would stop this script under ErrorActionPreference = Stop.
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $Block 2>$null } finally { $ErrorActionPreference = $old }
+}
+
 function Get-PythonVersion([string]$exe) {
     try {
-        $v = & $exe -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+        $v = Invoke-Quiet { & $exe -c "import sys; print('%d.%d' % sys.version_info[:2])" }
         if ($LASTEXITCODE -eq 0 -and $v -match '^3\.(\d+)$') { return [version]"$v" }
     } catch { }
     return $null
@@ -95,7 +104,7 @@ function Find-Python {
     if ($PythonExe) { $candidates.Add($PythonExe) }
     $py = Get-Command py.exe -ErrorAction SilentlyContinue
     if ($py) {
-        foreach ($line in (& $py.Source -0p 2>$null)) {
+        foreach ($line in (Invoke-Quiet { & $py.Source -0p 2>&1 | ForEach-Object { "$_" } })) {
             if ($line -match '(?<path>[A-Za-z]:\\.+python\.exe)\s*$') { $candidates.Add($Matches.path.Trim()) }
         }
     }
@@ -157,7 +166,7 @@ function Get-Readiness {
     $venvPy = Join-Path $RepoRoot '.venv\Scripts\python.exe'
     $pkgOk = $false
     if (Test-Path -LiteralPath $venvPy) {
-        & $venvPy -c "import numpy, scipy, matplotlib, tkinter" 2>$null
+        Invoke-Quiet { & $venvPy -c "import numpy, scipy, matplotlib, tkinter" 2>$null }
         $pkgOk = ($LASTEXITCODE -eq 0)
     }
     $fw = Get-NetFirewallRule -Name 'TI-DCA1000-Dedicated-Ethernet-UDP' -ErrorAction SilentlyContinue
@@ -208,14 +217,14 @@ function Get-Readiness {
 function Show-Readiness($report) {
     $hints = @{
         windows_11             = 'Tested on Windows 11 only.'
-        python_environment     = 'Re-run Setup.cmd without -SkipPython.'
-        matlab_runtime_851_x86 = 'Put MCR_R2015aSP1_win32_installer.exe in .\installers (or use -DownloadMatlabRuntime) and re-run.'
+        python_environment     = 'Re-run the setup (Setup.cmd or MmwaveRadarSetup.exe) without -SkipPython.'
+        matlab_runtime_851_x86 = 'Put MCR_R2015aSP1_win32_installer.exe in .\installers (or use -DownloadMatlabRuntime) and re-run the setup.'
         mmwave_studio_0201     = "Download mmWave Studio 02.01.01.00 from $StudioPage, put the installer in .\installers and re-run."
         dca_cli_present        = 'Comes with mmWave Studio; reinstall Studio if missing.'
-        radar_ip_configured    = 'Re-run Setup.cmd without -SkipNetwork (pass -AdapterName if several adapters exist).'
+        radar_ip_configured    = 'Re-run the setup (Setup.cmd or MmwaveRadarSetup.exe) without -SkipNetwork (pass -AdapterName if several adapters exist).'
         radar_link_up          = 'Connect the DCA1000 Ethernet cable and power the DCA1000 (5 V jack, SW3 on the DC-jack side).'
-        firewall_rule          = 'Re-run Setup.cmd without -SkipNetwork.'
-        dca_usb_4_ftdi_ports   = 'Connect DCA1000 J1 (RADAR_FTDI) by USB; leave J4 unplugged. Re-run Setup.cmd for the FTDI driver.'
+        firewall_rule          = 'Re-run the setup (Setup.cmd or MmwaveRadarSetup.exe) without -SkipNetwork.'
+        dca_usb_4_ftdi_ports   = 'Connect DCA1000 J1 (RADAR_FTDI) by USB; leave J4 unplugged. Re-run the setup (Setup.cmd or MmwaveRadarSetup.exe) for the FTDI driver.'
         radar_uart_cp2105      = 'Connect the micro-USB next to the antenna on the IWR6843AOP board. If it shows with a warning, install the Silicon Labs CP210x VCP driver.'
         dca_ethernet_reply     = 'Check DCA power, cable and the SW2 switch settings in docs\01-hardware-setup.md.'
     }
@@ -227,7 +236,7 @@ function Show-Readiness($report) {
     if ($report.adapter) { Write-Info "Radar adapter: $($report.adapter)" }
     if ($report.radar_uart) { Write-Info "Radar UART:    $($report.radar_uart)" }
     Write-Info "DCA1000 query: $($report.dca_query.detail)"
-    if ($report.all_passed) { Write-Host '   Ready. Next: scripts\Start-Demo.ps1' -ForegroundColor Green }
+    if ($report.all_passed) { Write-Host '   Ready. Next: the "Radar Demo" desktop shortcut, or scripts\Start-Demo.ps1' -ForegroundColor Green }
 }
 
 if ($CheckOnly) {
@@ -253,13 +262,13 @@ try {
         $base = Find-Python
         if (-not $base) {
             $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
-            if (-not $winget) { throw 'Python 3.10-3.12 not found and winget is unavailable. Install Python 3.11 (64-bit) from python.org and re-run.' }
+            if (-not $winget) { throw 'Python 3.10-3.12 not found and winget is unavailable. Install Python 3.11 (64-bit) from python.org and re-run the setup.' }
             Write-Info 'Installing Python 3.11 with winget...'
             $wargs = @('install', '--id', 'Python.Python.3.11', '-e', '--source', 'winget')
             if ($Unattended) { $wargs += @('--silent', '--accept-package-agreements', '--accept-source-agreements') }
             & $winget.Source @wargs
             $base = Find-Python
-            if (-not $base) { throw 'Python install did not produce a usable python.exe. Install Python 3.11 from python.org and re-run.' }
+            if (-not $base) { throw 'Python install did not produce a usable python.exe. Install Python 3.11 from python.org and re-run the setup.' }
         }
         Write-Info "Base Python: $base ($(Get-PythonVersion $base))"
         $venvPy = Join-Path $RepoRoot '.venv\Scripts\python.exe'
@@ -267,10 +276,12 @@ try {
             & $base -m venv (Join-Path $RepoRoot '.venv')
             if ($LASTEXITCODE -ne 0) { throw 'Could not create .venv' }
         }
+        Write-Info 'Installing Python packages (about 100 MB on the first run; this can take several minutes).'
+        Write-Info 'Keep this window open until the readiness report appears.'
         & $venvPy -m pip install --disable-pip-version-check -q --upgrade pip
-        & $venvPy -m pip install --disable-pip-version-check -q -r (Join-Path $RepoRoot 'requirements.txt')
+        & $venvPy -m pip install --disable-pip-version-check --progress-bar on -r (Join-Path $RepoRoot 'requirements.txt')
         if ($LASTEXITCODE -ne 0) { throw 'pip install -r requirements.txt failed' }
-        & $venvPy -c "import tkinter" 2>$null
+        Invoke-Quiet { & $venvPy -c "import tkinter" 2>$null }
         if ($LASTEXITCODE -ne 0) { Write-Warn 'tkinter is missing; the live viewer needs it. Reinstall Python with the Tcl/Tk option.' }
         Write-Info 'Python packages installed in .venv'
     }
@@ -381,6 +392,28 @@ try {
             Copy-Item -LiteralPath (Join-Path $RepoRoot "data\demo\$f") -Destination $dst
             Write-Info "data\$f created from the demo copy (re-teach on new hardware for best results)"
         }
+    }
+
+    # ------------------------------------------------------------ desktop shortcuts
+    if (-not $NoShortcuts -and -not $Unattended) {
+        $desktop = [Environment]::GetFolderPath('Desktop')
+        $psExe = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $shell = New-Object -ComObject WScript.Shell
+        $links = @(
+            @{ Name = 'Radar Demo'; Args = "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$RepoRoot\scripts\Start-Demo.ps1`""
+               Desc = 'Start mmWave Studio, load the radar firmware and open the live viewer' },
+            @{ Name = 'Radar Setup Check'; Args = "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$RepoRoot\setup\Setup-RadarPC.ps1`" -CheckOnly"
+               Desc = 'Check software, USB devices, network and the DCA1000' }
+        )
+        foreach ($l in $links) {
+            $lnk = $shell.CreateShortcut((Join-Path $desktop "$($l.Name).lnk"))
+            $lnk.TargetPath = $psExe
+            $lnk.Arguments = $l.Args
+            $lnk.WorkingDirectory = $RepoRoot
+            $lnk.Description = $l.Desc
+            $lnk.Save()
+        }
+        Write-Info 'Desktop shortcuts: "Radar Demo" and "Radar Setup Check"'
     }
 } finally {
     Stop-Transcript | Out-Null
