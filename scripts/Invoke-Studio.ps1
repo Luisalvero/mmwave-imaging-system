@@ -34,10 +34,11 @@ function Send-StudioCommand([string]$command) {
 try {
     $connection = [RtttNetClientAPI.RtttNetClient]::Connect('127.0.0.1', 2777)
     if ($connection -ne 0) { throw "Studio API connection failed: $connection" }
+    # One command per connection. Studio sometimes never runs a second command sent on
+    # the same connection, which leaves this client waiting forever.
     $globals = "RADAR_LOG_DIR = [[$logDir]]; RADAR_STUDIO_ROOT = [[$studioRoot]]"
     if ($ComPort -gt 0) { $globals += "; RADAR_COM_PORT = $ComPort" }
-    Send-StudioCommand $globals
-    Send-StudioCommand "dofile([[$scriptFile]])"
+    Send-StudioCommand "$globals; dofile([[$scriptFile]])"
 } finally {
     [RtttNetClientAPI.RtttNetClient]::Disconnect() | Out-Null
     [RtttNetClientAPI.RtttNetClient]::Close() | Out-Null
